@@ -98,6 +98,9 @@ export async function setup({rule} = {}) {
     UI.start.onchange = function () {
       UI[PREFIX + 'setup'].dataset.start = this.value;
     };
+    UI.disableVideos.onchange = function () {
+      UI[PREFIX + 'setup'].dataset.disableVideos = this.checked ? '1' : '';
+    };
     UI.xhr.onclick = ({target: el}) => el.checked || confirm($propUp(el, 'title'));
     // color
     for (const el of $$('[type="color"]', root)) {
@@ -320,6 +323,7 @@ export async function setup({rule} = {}) {
     UI.delay.valueAsNumber = uiCfg.delay / 1000;
     UI.scale.valueAsNumber = Math.round(clamp(uiCfg.scale - 1, 0, 1) * 100);
     UI.start.onchange();
+    UI.disableVideos.onchange();
   }
 }
 

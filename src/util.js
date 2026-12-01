@@ -33,7 +33,8 @@ export const getUiColor = (color, opacity = cfg[`ui${color}Opacity`]) =>
 export const isFunction = val => typeof val === 'function';
 
 export const isVideo = el => el && el.tagName === 'VIDEO';
-export const isVideoUrl = url => url.startsWith('data:video') || isVideoUrlExt(url);
+export const isVideoUrl = url => typeof url === 'string' &&
+  (url.startsWith('data:video') || isVideoUrlExt(url));
 export const isVideoUrlExt = url => /^(webm|mp4)$/i.test(extractFileExt(url));
 
 export const now = performance.now.bind(performance);

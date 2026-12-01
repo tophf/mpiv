@@ -20,10 +20,13 @@ export const CSS_SETUP = /*language=css*/ `
     display: flex !important;
     flex-direction: column !important;
   }
-  main {
+main {
     font: 12px/15px sans-serif;
   }
   main:not([data-start=auto]) [data-start-auto] {
+    opacity: .5;
+  }
+  main[data-disable-videos="1"] [data-video-opt] {
     opacity: .5;
   }
   table {
@@ -454,10 +457,13 @@ export function createSetupElement() {
               '...or try to keep the original link/thumbnail unobscured by the popup'),
             $newCheck('Preload on hover*', 'preload',
               'Provides smoother experience but increases network traffic'),
-            $newCheck('Require Ctrl key for video*', 'videoCtrl', kAutoTooltip, kAutoProps),
-            $newCheck('Mute videos*', 'mute', 'Hotkey: "m" in the popup'),
+            $newCheck('Require Ctrl key for video*', 'videoCtrl',
+              kAutoTooltip, {...kAutoProps, 'data-video-opt': ''}),
+            $newCheck('Disable videos*', 'disableVideos',
+              'Disable video previews on all sites (images only, overrides Ctrl)'),
+            $newCheck('Mute videos*', 'mute', 'Hotkey: "m" in the popup', {'data-video-opt': ''}),
             $newCheck('Keep playing video*', 'keepVids',
-              '...until you press Esc key or click elsewhere'),
+              '...until you press Esc key or click elsewhere', {'data-video-opt': ''}),
             $newCheck('Keep preview on blur*', 'keepOnBlur',
               'i.e. when mouse pointer moves outside the page'),
           ]),
