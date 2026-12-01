@@ -365,6 +365,7 @@ export function runE(rule, e, node) {
 
 /** @returns {?Array} if falsy then the rule should be skipped */
 export function runS(node, rule, m) {
+  delete rule._video;
   let urls = [], u;
   for (const s of ensureArray(rule.s))
     urls.push(

@@ -297,12 +297,22 @@ export const addBuiltinRules = rules => rules.push({
 {
   u: ['||instagr.am/', '||instagram.com/'],
   r: /^https?:\/\/[^/]+\/(?:[^/?#]+\/)?((?:p|tv|reels?)\/((?!audio(?:[/?#]|$))[\w-]+))(?=[/?#]|$)/,
-  s: m => `https://www.instagram.com/p/${m[2]}/embed/captioned/`,
+  s: (m, _, rule) => {
+    if (/^(?:tv|reels?)\//.test(m[1]))
+      rule._video = true;
+    return `https://www.instagram.com/p/${m[2]}/embed/captioned/`;
+  },
   g: Instagram.gallery,
 },
 {
   e: 'iframe[src*="instagram"]',
-  s: (m, node) => Instagram.embedUrl(node.src) || false,
+  s: (m, node, rule) => {
+    const url = Instagram.embedUrl(node.src);
+    if (!url) return false;
+    if (/\/(?:tv|reels?)\//i.test(node.src))
+      rule._video = true;
+    return url;
+  },
   q: Instagram.embedSource,
   c: (text, doc) => $prop('.EmbeddedMediaImage', 'alt', doc),
 },
