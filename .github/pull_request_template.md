@@ -12,11 +12,11 @@ Check all that apply.
 
 #### What is the purpose of this pull request? (put an "X" next to an item)
 
-[ ] Bug fix
-[ ] New built-in rule
-[ ] Changes an existing built-in rule
-[ ] Add something to the script
-[ ] Other, please explain:
+- [ ] Bug fix
+- [ ] New built-in rule
+- [ ] Changes an existing built-in rule
+- [ ] Add something to the script
+- [ ] Other, please explain:
 
 #### What changes did you make? (Give an overview)
 
