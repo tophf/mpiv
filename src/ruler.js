@@ -5,7 +5,7 @@ import * as GM from './gm.js';
 import * as Instagram from './instagram.js';
 import * as Req from './request.js';
 import * as RuleMatcher from './rule-matcher.js';
-import {addBuiltinRules} from './rules.js';
+import {addBuiltinRules, flickrLargerUrls} from './rules.js';
 import {UrlMatcher} from './url-matcher.js';
 import {
   decodeUrl, deepEqual, ensureArray, getReactChildren, isArray, isFunction, newFunction, NOP, pick,
@@ -145,18 +145,15 @@ export function init() {
         pick(m, (m[0] ? '0.props.linkProps' : 'props') + '.passthroughProps.origSrc'),
     }); break;
 
-    case 'flickr': if (pick(unsafeWindow, 'YUI_config.flickr.api.site_key')) rules.push({
-      r: /flickr\.com\/photos\/[^/]+\/(\d+)/,
-      s: m => `https://www.flickr.com/services/rest/?${
-        new URLSearchParams({
-          photo_id: m[1],
-          api_key: unsafeWindow.YUI_config.flickr.api.site_key,
-          method: 'flickr.photos.getSizes',
-          format: 'json',
-          nojsoncallback: 1,
-        }).toString()}`,
-      q: text => JSON.parse(text).sizes.size.pop().source,
-      anonymous: true,
+    case 'flickr': rules.push({
+      e: {
+        '.photo-well-media-scrappy-view': 'img.main-photo',
+        '.photo-list-photo-container': 'img',
+      },
+      s: (m, node) => {
+        const src = node.currentSrc || node.src || m.input || '';
+        return /^(data|blob):/.test(src) ? false : flickrLargerUrls(src) || [src];
+      },
     }); break;
 
     case 'github': rules.push({
