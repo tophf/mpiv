@@ -1,5 +1,5 @@
 import {ai, canClose, deactivate} from './app.js';
-import {$, $$, $many, $prop} from './dom.js';
+import {$, $$, $many, $prop, doc} from './dom.js';
 import * as Events from './events.js';
 import * as MSG from './msg.js';
 import {clamp, isArray, isVideo, isVideoUrlExt, pick, stringify, tryJSON} from './util.js';
@@ -7,8 +7,24 @@ import {hostname} from './vars.js';
 
 export let inEmbed = false;
 let embedHovered = false;
+let embedIsVideo;
 
 export const links = 'a[href*="/p/"], a[href*="/tv/"], a[href*="/reel/"], a[href*="/reels/"]';
+
+function isEmbedMediaVideo(media) {
+  if ($('video', media)) return true;
+  if (embedIsVideo == null) {
+    const code = (embedUrl('', location).match(/\/p\/([\w-]+)/) || [])[1];
+    const data = mediaData(null, doc, code);
+    embedIsVideo = Boolean(
+      $many(['.EmbeddedMedia video', '.EmbedFrame video']) ||
+      $prop('meta[property="og:video:secure_url"]', 'content') ||
+      $prop('meta[property="og:video"]', 'content') ||
+      isVideoData(data)
+    );
+  }
+  return embedIsVideo;
+}
 const askParent = data => parent.postMessage(MSG.instaEmbed + stringify(data), '*');
 const S9E = 's9e.github.io';
 
@@ -41,12 +57,15 @@ export function relayEmbedEvent(e) {
     return true;
   const hovered = !!media && e.type !== 'mouseout';
   if (hovered || embedHovered) {
-    askParent({
+    const payload = {
       action: hovered ? e.type : 'mouseout',
       clientX: e.clientX, clientY: e.clientY,
       width: innerWidth, height: innerHeight,
       shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, button: e.button,
-    });
+    };
+    if (hovered && isEmbedMediaVideo(media))
+      payload.isVideo = true;
+    askParent(payload);
   }
   embedHovered = hovered;
   return true; // The forum displays the popup outside the nested iframe.
@@ -69,6 +88,7 @@ export function onEmbedMessage(e, data) {
   data.target = frame;
   data.clientX = clientX;
   data.clientY = clientY;
+  data.isVideo = !!data.isVideo;
   if (action === 'mouseover') {
     Events.setCtrl(data.ctrlKey);
     Events.onMouseOver(data);
@@ -105,6 +125,7 @@ export function preview(m, node, rule) {
   rule.q = null;
   rule._postUrl = null;
   rule._img = null;
+  delete rule._video;
   let media = node.matches('img, video') && node;
   const link = node.closest(links);
   if (!media && link)
@@ -132,12 +153,18 @@ export function preview(m, node, rule) {
     const post = link || article && $(links, article);
     const path = (post ? post.href : location.href).match(/\/(?:p|tv|reels?)\/([\w-]+)/);
     if (path) {
+      rule._video = true;
       rule.q = embedSource;
       return (rule._postUrl = `https://www.instagram.com/p/${path[1]}/embed/captioned/`);
     }
   }
-  if (src) return src;
+  if (src) {
+    if (isVideo(media)) rule._video = true;
+    return src;
+  }
   if (link) {
+    if (isVideo(media) || /\/(?:tv|reels?)\//.test(link.pathname || link.href))
+      rule._video = true;
     rule.follow = true;
     return link.href;
   }

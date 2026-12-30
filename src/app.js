@@ -16,7 +16,9 @@ import * as Ruler from './ruler.js';
 import {elSetup, setup, setupClickedRule} from './setup.js';
 import * as Status from './status.js';
 import {updateStyles} from './styles.js';
-import {formatError, isArray, isFunction, isVideo, now, tryCatch, tryJSON} from './util.js';
+import {
+  ensureArray, formatError, isArray, isFunction, isVideo, isVideoUrl, now, tryCatch, tryJSON,
+} from './util.js';
 import {hostname, isFF} from './vars.js';
 
 /** @type {Partial<mpiv.AppInfo>} */
@@ -28,11 +30,75 @@ export let isImageTab = false;
 export let timerProgress;
 export const setCfg = val => (cfg = val);
 
+function filterNonVideoInfo(info) {
+  if (!cfg.disableVideos)
+    return true;
+  if (info.video || isVideo(info.node) || isVideo(info.rule && info.rule._img))
+    return false;
+  if (!info.urls || !info.urls.length)
+    return !isVideoUrl(info.url);
+  const urls = [info.url, ...info.urls].filter(u => u && !isVideoUrl(u));
+  if (!urls.length)
+    return false;
+  info.url = urls[0];
+  info.urls = urls.slice(1);
+  return true;
+}
+
+export function blockVideo(isVid) {
+  if (!isVid)
+    return false;
+  if (cfg.disableVideos) {
+    Popup.destroyBlob();
+    if (!ai.video && !isVideo(ai.node) && ai.urls && ai.urls.length) {
+      const urls = ai.urls.filter(u => u && !isVideoUrl(u));
+      if (urls.length) {
+        ai.url = urls.shift();
+        ai.urls = urls;
+        ai.committed = false;
+        stopTimers();
+        startSingle();
+        return true;
+      }
+    }
+    deactivate();
+    return true;
+  }
+  if (!ai.force && cfg.videoCtrl && !(ai.gItems && ai.popupShown)) {
+    if (cfg.start === 'auto') {
+      deactivate();
+      return true;
+    }
+    if (ai.preloadStart < 0) {
+      Popup.destroyBlob();
+      ai.gItems = null;
+      ai.gNum = 0;
+      ai.preloadStart = 0;
+      stopTimers();
+      Status.set('ready');
+      return true;
+    }
+  }
+  return false;
+}
+
 export function activate(info, event) {
-  const {match, node, rule, url} = info;
+  if (elSetup) console.info({node: info.node, rule: info.rule, url: info.url, match: info.match});
+  if (event && event.isVideo)
+    info.video = true;
+  if (!filterNonVideoInfo(info))
+    return;
+  const {node, rule} = info;
   const auto = cfg.start === 'auto';
-  const vidCtrl = cfg.videoCtrl && isVideo(node);
-  if (elSetup) console.info({node, rule, url, match});
+  const isVid = Boolean(
+    info.video ||
+    isVideo(node) ||
+    isVideo(rule._img) ||
+    isVideoUrl(info.url)
+  );
+  if (isVid)
+    info.video = true;
+  const vidCtrl = cfg.videoCtrl && isVid;
   if (auto && vidCtrl && !Events.ctrl)
     return;
   if (ai.node) deactivate();
@@ -260,6 +326,12 @@ export function startSingle() {
     commit();
     return;
   }
+  if (!filterNonVideoInfo(ai)) {
+    deactivate();
+    return;
+  }
+  if (blockVideo(Boolean(ai.video || isVideo(ai.node) || isVideoUrl(ai.url))))
+    return;
   ai.imageUrl = null;
   if (ai.rule.follow && !ai.rule.q && !ai.rule.s) {
     Req.findRedirect();
@@ -273,8 +345,11 @@ export function startSingle() {
 
 export async function startFromQ() {
   try {
+    const myAi = ai;
     const {responseText, doc, finalUrl} = await Req.getDoc(ai.url);
-    const url = Ruler.runQ(responseText, doc, finalUrl);
+    if (ai !== myAi)
+      return;
+    let url = Ruler.runQ(responseText, doc, finalUrl);
     if (!url) {
       handleError(['The "q" rule did not produce any URL.', '\nRemote doc: %o', doc]);
       return;
@@ -283,13 +358,27 @@ export async function startFromQ() {
       const info = RuleMatcher.find(url, ai.node, {noHtml: true});
       if (!info || !info.url)
         throw `Couldn't follow URL: ${url}`;
+      ai.video = false;
       Object.assign(ai, info);
       startSingle();
     } else {
+      if (cfg.disableVideos) {
+        const candidates = [url, ...ai.urls || []].filter(u => u && !isVideoUrl(u));
+        if (!candidates.length) {
+          deactivate();
+          return;
+        }
+        url = candidates[0];
+        if (ai.urls) ai.urls = candidates.slice(1);
+      }
+      if (blockVideo(isVideoUrl(url)))
+        return;
       Popup.create(url, finalUrl);
       Ruler.runC(responseText, doc);
     }
   } catch (e) {
+    if (e === 'Instagram did not provide a playable video for this post.' && blockVideo(true))
+      return;
     handleError(e);
   }
 }
@@ -299,24 +388,61 @@ export async function startGallery() {
   try {
     const startUrl = ai.url;
     const p = await Req.getDoc(ai.rule.s !== 'gallery' && startUrl);
-    const items = await new Promise(cb => {
+    let items = await new Promise(cb => {
       const res = ai.gallery(
         p.responseText, p.doc, p.finalUrl, ai.match, ai.rule, ai.node, cb);
       if (res !== undefined) cb(res);
     });
     // bail out if the gallery's async callback took too long
     if (ai.url !== startUrl) return;
+    if (cfg.disableVideos && items.length) {
+      const origIdx = items.index;
+      if (typeof origIdx === 'string' && isVideoUrl(origIdx)) {
+        deactivate();
+        return;
+      }
+      const targetItem = typeof origIdx === 'number' && origIdx >= 0 ? items[origIdx] : null;
+      let keptTarget = !targetItem;
+      const filtered = [];
+      for (const item of items) {
+        if (!item) continue;
+        if (isArray(item.url)) {
+          const urls = item.url.filter(u => u && !isVideoUrl(u));
+          if (urls.length) {
+            if (item === targetItem) keptTarget = true;
+            item.url = urls.length > 1 ? urls : urls[0];
+            filtered.push(item);
+          }
+        } else if (item.url && !isVideoUrl(item.url)) {
+          if (item === targetItem) keptTarget = true;
+          filtered.push(item);
+        }
+      }
+      if (!filtered.length || !keptTarget) {
+        deactivate();
+        return;
+      }
+      filtered.title = items.title;
+      filtered.index = targetItem ? filtered.indexOf(targetItem) : origIdx;
+      items = filtered;
+    }
     ai.gNum = items.length;
     ai.gItems = items.length && items;
     if (ai.gItems) {
       const i = items.index;
       ai.gIndex = i >= 0 && items[i] ? +i :
         Gallery.findIndex(typeof i === 'string' ? i : ai.url);
+      const firstItem = ai.gItems[ai.gIndex];
+      const firstUrl = firstItem && ensureArray(firstItem.url)[0];
+      if (blockVideo(isVideoUrl(firstUrl)))
+        return;
       setTimeout(Gallery.next);
     } else {
       throw 'Empty gallery';
     }
   } catch (e) {
+    if (e === 'Instagram did not provide a playable video for this post.' && blockVideo(true))
+      return;
     handleError(e);
   }
 }

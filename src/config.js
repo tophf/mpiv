@@ -52,6 +52,7 @@ export const DEFAULTS = /** @type mpiv.Config */ {
   center: false,
   css: '',
   delay: 500,
+  disableVideos: false,
   fit: '',
   globalStatus: false,
   // prefer ' inside rules because " will be displayed as \"

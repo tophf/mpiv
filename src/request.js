@@ -104,6 +104,7 @@ export async function findRedirect() {
     const info = RuleMatcher.find(finalUrl, ai.node, {noHtml: true});
     if (!info || !info.url)
       throw `Couldn't follow redirection target: ${finalUrl}`;
+    ai.video = false;
     Object.assign(ai, info);
     startSingle();
   } catch (e) {

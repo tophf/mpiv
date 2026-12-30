@@ -68,6 +68,8 @@ export function find(url, node, {noHtml, rules, skipRules} = {}) {
 
 /** @returns ?mpiv.RuleMatchInfo */
 export function makeInfo(hasS, rule, match, node, skipRules, urls) {
+  const video = Boolean(rule._video);
+  delete rule._video;
   let info;
   let url = `${urls[0]}`;
   const follow = url && hasS && !rule.q && isFollowableUrl(url, rule);
@@ -90,6 +92,8 @@ export function makeInfo(hasS, rule, match, node, skipRules, urls) {
       xhr: xhr != null ? xhr : isSecureContext && !url.startsWith(location.protocol),
     };
   }
+  if (info && info.url && video)
+    info.video = true;
   return info;
 }
 

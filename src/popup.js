@@ -1,4 +1,4 @@
-import {ai, cfg, checkProgress, deactivate, handleError} from './app.js';
+import {ai, blockVideo, cfg, checkProgress, deactivate, handleError} from './app.js';
 import * as Bar from './bar.js';
 import * as Calc from './calc.js';
 import * as CspSniffer from './csp.js';
@@ -24,7 +24,7 @@ export async function create(src, pageUrl, error) {
     return;
   const myAi = ai;
   let [xhr, isVideo] = await CspSniffer.check(src, error);
-  if (ai !== myAi)
+  if (ai !== myAi || blockVideo(isVideo))
     return;
   if (!xhr && error) {
     handleError(error);
@@ -34,7 +34,7 @@ export async function create(src, pageUrl, error) {
   if (xhr)
     [src, isVideo] = await Req.getImage(src, pageUrl, xhr).catch(handleError) || [];
   let vol;
-  if (ai !== myAi || !src || isVideo && (vol = await GM.getValue('volume'), ai !== myAi))
+  if (ai !== myAi || !src || blockVideo(isVideo) || isVideo && (vol = await GM.getValue('volume'), ai !== myAi))
     return;
   if (p) {
     p.src = blank = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
