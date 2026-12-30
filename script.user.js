@@ -1080,17 +1080,13 @@ var addBuiltinRules = (rules2) => rules2.push(
   {
     u: "||flickr.com/photos/",
     r: /photos\/([0-9]+@N[0-9]+|[a-z0-9_-]+)\/([0-9]+)/,
-    s: (m) => m.input.indexOf("/sizes/") < 0 ? `https://www.flickr.com/photos/${m[1]}/${m[2]}/sizes/sq/` : false,
-    q: (text, doc2) => {
-      const links2 = $$(".sizes-list a", doc2);
-      return "https://www.flickr.com" + links2[links2.length - 1].getAttribute("href");
-    },
-    follow: true
+    s: "https://www.flickr.com/photos/$1/$2/",
+    q: 'meta[property="og:image"]'
   },
   {
-    u: "||flickr.com/photos/",
-    r: /\/sizes\//,
-    q: "#allsizes-photo > img"
+    u: "||staticflickr.com/",
+    r: /\/\d+_[a-z0-9]+(?:_[a-z0-9]+)?\.(?:jpe?g|png|gif)(?:[?#]|$)/i,
+    s: (m) => flickrLargerUrls(m.input)
   },
   {
     u: "||gfycat.com/",
@@ -1433,6 +1429,14 @@ var addBuiltinRules = (rules2) => rules2.push(
     r: RX_MEDIA_URL
   }
 );
+function flickrLargerUrls(url) {
+  const m = /^(.*\/\d+_[a-z0-9]+)(?:_([a-z0-9]+))?(\.(?:jpe?g|png|gif))$/i.exec(
+    typeof url === "string" && url.split(/[?#]/, 1)[0]
+  );
+  if (!m || /^(b|f|h|k|o|\d+k)$/i.test(m[2] || ""))
+    return false;
+  return [`${m[1]}_b${m[3]}`, `${m[1]}_c${m[3]}`, url];
+}
 function toggle(rule, prop, condition) {
   rule[prop] = condition ? rule[`_${prop}`] : null;
   return condition;
@@ -1652,17 +1656,15 @@ function init2() {
       });
       break;
     case "flickr":
-      if (pick(unsafeWindow, "YUI_config.flickr.api.site_key")) rules.push({
-        r: /flickr\.com\/photos\/[^/]+\/(\d+)/,
-        s: (m) => `https://www.flickr.com/services/rest/?${new URLSearchParams({
-          photo_id: m[1],
-          api_key: unsafeWindow.YUI_config.flickr.api.site_key,
-          method: "flickr.photos.getSizes",
-          format: "json",
-          nojsoncallback: 1
-        }).toString()}`,
-        q: (text) => JSON.parse(text).sizes.size.pop().source,
-        anonymous: true
+      rules.push({
+        e: {
+          ".photo-well-media-scrappy-view": "img.main-photo",
+          ".photo-list-photo-container": "img"
+        },
+        s: (m, node) => {
+          const src2 = node.currentSrc || node.src || m.input || "";
+          return /^(data|blob):/.test(src2) ? false : flickrLargerUrls(src2) || [src2];
+        }
       });
       break;
     case "github":

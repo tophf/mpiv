@@ -1,5 +1,5 @@
 import {ai} from './app.js';
-import {$, $$, $prop, $propUp} from './dom.js';
+import {$, $prop, $propUp} from './dom.js';
 import * as Instagram from './instagram.js';
 import * as Req from './request.js';
 import {tryJSON} from './util.js';
@@ -80,20 +80,13 @@ export const addBuiltinRules = rules => rules.push({
 {
   u: '||flickr.com/photos/',
   r: /photos\/([0-9]+@N[0-9]+|[a-z0-9_-]+)\/([0-9]+)/,
-  s: m =>
-    m.input.indexOf('/sizes/') < 0 ?
-      `https://www.flickr.com/photos/${m[1]}/${m[2]}/sizes/sq/` :
-      false,
-  q: (text, doc) => {
-    const links = $$('.sizes-list a', doc);
-    return 'https://www.flickr.com' + links[links.length - 1].getAttribute('href');
-  },
-  follow: true,
+  s: 'https://www.flickr.com/photos/$1/$2/',
+  q: 'meta[property="og:image"]',
 },
 {
-  u: '||flickr.com/photos/',
-  r: /\/sizes\//,
-  q: '#allsizes-photo > img',
+  u: '||staticflickr.com/',
+  r: /\/\d+_[a-z0-9]+(?:_[a-z0-9]+)?\.(?:jpe?g|png|gif)(?:[?#]|$)/i,
+  s: m => flickrLargerUrls(m.input),
 },
 {
   u: '||gfycat.com/',
@@ -449,6 +442,14 @@ export const addBuiltinRules = rules => rules.push({
 {
   r: RX_MEDIA_URL,
 });
+
+export function flickrLargerUrls(url) {
+  const m = /^(.*\/\d+_[a-z0-9]+)(?:_([a-z0-9]+))?(\.(?:jpe?g|png|gif))$/i.exec(
+    typeof url === 'string' && url.split(/[?#]/, 1)[0]);
+  if (!m || /^(b|f|h|k|o|\d+k)$/i.test(m[2] || ''))
+    return false;
+  return [`${m[1]}_b${m[3]}`, `${m[1]}_c${m[3]}`, url];
+}
 
 function toggle(rule, prop, condition) {
   rule[prop] = condition ? rule[`_${prop}`] : null;
