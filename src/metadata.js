@@ -26,8 +26,8 @@
 // @grant       GM.setValue
 // @grant       GM.xmlHttpRequest
 //
-// @version     1.4.22
-// @author      tophf
+// @version     1.4.23
+// @author      tophf and others
 //
 // @original-version 2017.9.29
 // @original-author  kuehlschrank
